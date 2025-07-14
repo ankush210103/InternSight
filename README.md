@@ -1,60 +1,53 @@
-# GrowMyTherapy - Mental Health Practice Website
+# Intern Sight 🚀
 
-A modern, responsive website for mental health professionals featuring service listings, therapist information, and appointment booking capabilities. Live demo: [growmytherapy-blond.vercel.app](https://growmytherapy-blond.vercel.app/)
+**Full-Stack Job Preparation Platform | Built with the MERN Stack**
 
-## ✨ Key Features
+> A smart, AI-powered job preparation and application tracking tool that empowers students and job seekers to visualize their skill growth and stay interview-ready.
 
-- **Professional Service Showcase**
-  - Beautifully presented therapy services with images and pricing
-  - Specialized treatment categories (Individual, Couples, Trauma)
-  - Interactive hover effects and smooth animations
+---
 
-- **Patient-Centric Design**
-  - Clean, calming color scheme promoting trust
-  - Fully responsive across all devices
-  - Accessible UI following WCAG guidelines
+## 🌐 Live Demo
 
-- **Technical Excellence**
-  - Optimized performance (98+ Lighthouse score)
-  - Next.js Image component for optimized loading
-  - Type-safe with TypeScript
+🔗 [Intern Sight](http://marvelous-nougat-fb7e17.netlify.app)
 
-## 🛠 Technology Stack
+---
 
-| Category        | Technologies Used |
-|----------------|-------------------|
-| Framework      | [Next.js 14](https://nextjs.org/) |
-| Styling        | [Tailwind CSS](https://tailwindcss.com/) |
-| Animation      | [Framer Motion](https://www.framer.com/motion/) |
-| Icons          | [React Icons](https://react-icons.github.io/react-icons/) |
-| Deployment     | [Vercel](https://vercel.com) |
-| Analytics      | (Optional: Google Analytics/Vercel Analytics) |
+## 🛠️ Tech Stack
 
-## 🚀 Project Structure
-growmytherapy/
-├── public/
-│ ├── images/ # Optimized website images
-│ │ ├── services/ # Service cards (individual.jpg, couples.jpg, etc.)
-│ │ └── therapist/ # Therapist profile images
-├── src/
-│ ├── components/ # Reusable components
-│ │ ├── Services.tsx # Service cards component
-│ │ ├── Header.tsx # Navigation header
-│ │ └── Footer.tsx # Site footer
-│ ├── constants/
-│ │ └── data.ts # All content data (services, therapist info)
-│ ├── styles/
-│ │ └── globals.css # Global styles
-│ └── pages/
-│ ├── index.tsx # Home page
-│ ├── about.tsx # About page
-│ └── contact.tsx # Contact page
-├── .env.local # Environment config
-├── next.config.js # Next.js settings
-└── tailwind.config.js # Tailwind customization
+- **Frontend:** React.js, Chart.js, Tailwind CSS  
+- **Backend:** Node.js, Express.js  
+- **Database:** MongoDB  
+- **Authentication:** JWT (JSON Web Tokens)  
+- **AI Integration:** Large Language Models (LLMs)
 
+---
 
-Email: ankush210103@gmail.com
-Project Link: https://github.com/ankush210103/growmytherapy.git
+## ✨ Features
 
+- 🔐 **Secure Auth & APIs**  
+  Implements **JWT-based authentication** and **RESTful APIs** for safe, seamless interaction between frontend and backend.
+
+- 🤖 **AI-Powered Insights**  
+  Leverages **LLMs** to:
+  - Analyze job descriptions  
+  - Recommend relevant skills  
+  - Suggest personalized learning resources  
+  - Generate interview questions
+
+- 📊 **Visual Skill Progress Tracking**  
+  Interactive charts and graphs display a user's progress in various skill domains, making improvement tangible and motivating.
+
+- 📁 **Application Tracker**  
+  Users can log and manage job/internship applications, keeping tabs on their progress.
+
+---
+
+## 🧠 Learning Highlights
+
+- Implemented secure, role-based authentication with JWT
+- Used OpenAI/GPT-based models for job-skill mapping and question generation
+- Designed a fully responsive UI with modern design aesthetics
+- Developed dynamic data visualizations using Chart.js
+
+---
 
