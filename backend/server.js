@@ -27,7 +27,10 @@ const app = express();
 connectDB();
 
 // Comma-separated list of allowed frontend origins
-const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:3000")
+const allowedOrigins = (
+  process.env.CLIENT_URL ||
+  "http://localhost:3000,https://marvelous-nougat-fb7e17.netlify.app"
+)
   .split(",")
   .map((o) => o.trim());
 
