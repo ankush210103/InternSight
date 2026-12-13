@@ -1,16 +1,56 @@
-Link :- http://marvelous-nougat-fb7e17.netlify.app
+# Intern Sight 🚀
 
-Register and Login 
+**Full-Stack Job Preparation Platform | Built with the MERN Stack**
 
-Add applications and skill to see the ai generaterate result on the below topic
+> A smart, AI-powered job preparation and application tracking tool that empowers students and job seekers to visualize their skill growth and stay interview-ready.
 
-Skill gap analysis: Based on job descriptions, the platform analyses which skills the student is missing or needs to improve.
+---
 
-Skill recommendations: Suggest relevant courses, tutorials, or certifications based on missing skills.
+## 🌐 Live Demo
 
-Progress visualisation: Track skills gained over time, visualised in charts and graphs that show the student's growth.
+🔗 [Intern Sight](http://marvelous-nougat-fb7e17.netlify.app)
 
-Interview preparation: The platform provides curated resources and practice questions tailored to the job description.
+---
+
+## 🛠️ Tech Stack
+
+- **Frontend:** React.js, Chart.js, Tailwind CSS  
+- **Backend:** Node.js, Express.js  
+- **Database:** MongoDB  
+- **Authentication:** JWT (JSON Web Tokens)  
+- **AI Integration:** Large Language Models (LLMs)
+
+---
+
+## ✨ Features
+
+- 🔐 **Secure Auth & APIs**  
+  Implements **JWT-based authentication** and **RESTful APIs** for safe, seamless interaction between frontend and backend.
+
+- 🤖 **AI-Powered Insights**  
+  Leverages **LLMs** to:
+  - Analyze job descriptions  
+  - Recommend relevant skills  
+  - Suggest personalized learning resources  
+  - Generate interview questions
+
+- 📊 **Visual Skill Progress Tracking**  
+  Interactive charts and graphs display a user's progress in various skill domains, making improvement tangible and motivating.
+
+- 📁 **Application Tracker**  
+  Users can log and manage job/internship applications, keeping tabs on their progress.
+
+---
+
+## 🧠 Learning Highlights
+
+- Implemented secure, role-based authentication with JWT
+- Used OpenAI/GPT-based models for job-skill mapping and question generation
+- Designed a fully responsive UI with modern design aesthetics
+- Developed dynamic data visualizations using Chart.js
+
+---
+
 
 ## Running locally
 
