@@ -12,12 +12,15 @@ const auth = require("../middleware/auth");
 
 const router = express.Router();
 
-router.get("/",  getApplications);
-router.post("/",  addApplication);
-router.post("/skillAnalysis",  SkillAnaylysisForJob);
+// Every application route requires a logged-in user
+router.use(auth);
+
+router.get("/", getApplications);
+router.post("/", addApplication);
+router.post("/skillAnalysis", SkillAnaylysisForJob);
 router.post("/skillRecommendations", SkillsRecommedationsForJob);
-router.post("/interviewPrep",  interviewPrepForJob);
-router.put("/:applicationId",  updateApplication);
-router.delete("/:applicationId",  deleteApplication);
+router.post("/interviewPrep", interviewPrepForJob);
+router.put("/:applicationId", updateApplication);
+router.delete("/:applicationId", deleteApplication);
 
 module.exports = router;

@@ -1,30 +1,18 @@
 const Skills = require("../models/Skills");
 
+const toPlainSkills = (doc) =>
+  (doc?.skills || []).map((s) => ({
+    skill: s.skill,
+    proficiency: s.proficiency,
+    dateGained: s.dateGained,
+  }));
+
+// GET /api/skills — all skills of the logged-in user
 exports.getSkillsByUser = async (req, res) => {
-  const { userId } = req.query; // Use req.query for query parameters
-  console.log("hadsa", userId);
-
   try {
-    let userSkills = await Skills.findOne({ user: userId });
-
-    if (!userSkills) {
-      // If no skills document found, create a new skills document for the user
-      userSkills = new Skills({
-        user: userId,
-        skills: [], // Initialize with an empty skills array
-      });
-      await userSkills.save(); // Save the new skills document
-    }
-
-    const skills = userSkills.skills.map((skill) => ({
-      skill: skill.skill,
-      proficiency: skill.proficiency,
-      dateGained: skill.dateGained,
-    }));
-    console.log(skills);
-    return res.status(200).json(skills); // Return only the required fields
+    const userSkills = await Skills.findOne({ user: req.userId });
+    return res.status(200).json(toPlainSkills(userSkills));
   } catch (err) {
-    // Catch and handle errors
     console.error(err);
     return res
       .status(500)
@@ -32,82 +20,80 @@ exports.getSkillsByUser = async (req, res) => {
   }
 };
 
-// Function to add a new skill for a user
+// POST /api/skills — add a new skill { skill, proficiency, dateGained? }
 exports.addSkill = async (req, res) => {
-  const { userId, skill, proficiency, dateGained } = req.body;
+  const { skill, proficiency, dateGained } = req.body;
+  const name = typeof skill === "string" ? skill.trim() : "";
+
+  if (!name) {
+    return res.status(400).json({ message: "Skill name is required" });
+  }
 
   try {
-    const userSkills = await Skills.findOne({ user: userId });
-
+    let userSkills = await Skills.findOne({ user: req.userId });
     if (!userSkills) {
-      const newSkill = new Skills({
-        user: userId,
-        skills: [
-          {
-            skill: skill,
-            proficiency: proficiency,
-            dateGained: dateGained || Date.now(),
-          },
-        ],
-      });
-      await newSkill.save();
-      return res.status(201).json(newSkill);
+      userSkills = new Skills({ user: req.userId, skills: [] });
+    }
+
+    const duplicate = userSkills.skills.some(
+      (s) => s.skill.toLowerCase() === name.toLowerCase()
+    );
+    if (duplicate) {
+      return res
+        .status(409)
+        .json({ message: `You already have "${name}". Update it instead.` });
     }
 
     userSkills.skills.push({
-      skill: skill,
-      proficiency: proficiency,
+      skill: name,
+      proficiency: Number(proficiency),
       dateGained: dateGained || Date.now(),
     });
 
-    // Save the updated skills document
     await userSkills.save();
-    return res.status(201).json(userSkills);
+    const skills = toPlainSkills(userSkills);
+    return res.status(201).json({ skill: skills[skills.length - 1], skills });
   } catch (err) {
     console.error(err);
+    const status = err.name === "ValidationError" ? 400 : 500;
     return res
-      .status(500)
+      .status(status)
       .json({ message: "Error adding skill", error: err.message });
   }
 };
 
-// Function to update a skill for a user
+// PUT /api/skills — update { skill, proficiency?, dateGained? }
 exports.updateSkill = async (req, res) => {
-  const { userId } = req.params;
   const { skill, proficiency, dateGained } = req.body;
 
-  try {
-    const userSkills = await Skills.findOne({
-      user: userId,
-      "skills.skill": skill,
-    });
+  const update = {};
+  if (proficiency !== undefined && proficiency !== "") {
+    update["skills.$.proficiency"] = Number(proficiency);
+  }
+  if (dateGained) update["skills.$.dateGained"] = dateGained;
 
-    if (!userSkills) {
+  if (!skill || Object.keys(update).length === 0) {
+    return res
+      .status(400)
+      .json({ message: "Skill name and a field to update are required" });
+  }
+
+  try {
+    const result = await Skills.updateOne(
+      { user: req.userId, "skills.skill": skill },
+      { $set: update },
+      { runValidators: true }
+    );
+
+    if (result.matchedCount === 0) {
       return res.status(404).json({ message: "Skill not found." });
     }
 
-    const updatedSkill = await Skills.updateOne(
-      {
-        user: userId,
-        "skills.skill": skill,
-      },
-      {
-        $set: {
-          "skills.$.proficiency":
-            proficiency !== undefined
-              ? proficiency
-              : userSkills.skills[0].proficiency,
-          "skills.$.dateGained": dateGained || userSkills.skills[0].dateGained,
-        },
-      },
-      {
-        new: true,
-      }
-    );
-
-    return res
-      .status(200)
-      .json({ message: "Skill updated successfully.", updatedSkill });
+    const userSkills = await Skills.findOne({ user: req.userId });
+    return res.status(200).json({
+      message: "Skill updated successfully.",
+      skills: toPlainSkills(userSkills),
+    });
   } catch (err) {
     console.error(err);
     return res
@@ -116,35 +102,22 @@ exports.updateSkill = async (req, res) => {
   }
 };
 
+// DELETE /api/skills — delete { skill }
 exports.deleteSkill = async (req, res) => {
-  const { userId } = req.params;
   const { skill } = req.body;
 
+  if (!skill) {
+    return res.status(400).json({ message: "Skill name is required" });
+  }
+
   try {
-    // Find the document with the specific user and the skill name
-    const userSkills = await Skills.findOne({
-      user: userId,
-      "skills.skill": skill,
-    });
-
-    if (!userSkills) {
-      return res.status(404).json({ message: "Skill not found." });
-    }
-
-    const updatedSkills = await Skills.updateOne(
-      {
-        user: userId,
-        "skills.skill": skill, // Match the user and skill name
-      },
-      {
-        $pull: {
-          skills: { skill: skill },
-        },
-      }
+    const result = await Skills.updateOne(
+      { user: req.userId, "skills.skill": skill },
+      { $pull: { skills: { skill } } }
     );
 
-    if (updatedSkills.modifiedCount === 0) {
-      return res.status(400).json({ message: "No skill deleted." });
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ message: "Skill not found." });
     }
 
     return res.status(200).json({ message: "Skill deleted successfully." });

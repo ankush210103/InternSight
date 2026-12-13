@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../authContext"; // Hook for user authentication
-import axios from "axios";
+import api, { getErrorMessage } from "../services/api";
+
+const PROFICIENCY_LABELS = ["Beginner", "Intermediate", "Expert"];
 
 const ProfilePage = () => {
   const { user } = useAuth(); // Get the logged-in user's information
@@ -11,23 +13,24 @@ const ProfilePage = () => {
 
   // Fetch skills from the backend
   useEffect(() => {
+    if (!user) return;
     const fetchSkills = async () => {
       try {
-        console.log("fetching skills")
-        const res = await axios.get(`http://localhost:5000/api/skills/?userId=${user.userId}`);
-        console.log(res.data)
+        setError("");
+        const res = await api.get("/skills");
         setSkills(res.data || []);
       } catch (err) {
-        setError(err.response?.data?.message || "Error fetching skills.");
+        setError(getErrorMessage(err, "Error fetching skills."));
       }
     };
 
     fetchSkills();
   }, [user]);
+
   if (!user || !user.userId) {
     return (
       <div style={{ textAlign: "center", padding: "20px" }}>
-        <h2>Please log in to access your applications.</h2>
+        <h2>Please log in to view your profile.</h2>
       </div>
     );
   }
@@ -44,12 +47,43 @@ const ProfilePage = () => {
     setMessage("");
 
     try {
-      const res = await axios.post("http://localhost:5000/api/skills", { ...newSkill, userId: user.userId });
-      setSkills([...skills, res.data.skills[res.data.skills.length - 1]]);
+      const res = await api.post("/skills", {
+        ...newSkill,
+        proficiency: Number(newSkill.proficiency),
+      });
+      setSkills(res.data.skills);
       setMessage("Skill added successfully!");
       setNewSkill({ skill: "", proficiency: 0, dateGained: "" });
     } catch (err) {
-      setError(err.response?.data?.message || "Error adding skill.");
+      setError(getErrorMessage(err, "Error adding skill."));
+    }
+  };
+
+  const handleProficiencyChange = async (skillName, proficiency) => {
+    setError("");
+    setMessage("");
+    try {
+      const res = await api.put("/skills", {
+        skill: skillName,
+        proficiency: Number(proficiency),
+      });
+      setSkills(res.data.skills);
+      setMessage(`Updated "${skillName}".`);
+    } catch (err) {
+      setError(getErrorMessage(err, "Error updating skill."));
+    }
+  };
+
+  const handleDeleteSkill = async (skillName) => {
+    if (!window.confirm(`Remove "${skillName}" from your skills?`)) return;
+    setError("");
+    setMessage("");
+    try {
+      await api.delete("/skills", { data: { skill: skillName } });
+      setSkills((list) => list.filter((s) => s.skill !== skillName));
+      setMessage(`Removed "${skillName}".`);
+    } catch (err) {
+      setError(getErrorMessage(err, "Error deleting skill."));
     }
   };
 
@@ -104,15 +138,49 @@ const ProfilePage = () => {
       <h3>Your Skills</h3>
       <ul style={{ listStyle: "none", padding: 0 }}>
         {skills.length > 0 ? (
-          skills.map((skill, index) => (
-            <li key={index} style={{ marginBottom: "1rem", textAlign: "left" }}>
-              <strong>{skill.skill}</strong> -{" "}
-              {["Beginner", "Intermediate", "Expert"][skill.proficiency]} (
-              {new Date(skill.dateGained).toLocaleDateString()})
+          skills.map((skill) => (
+            <li
+              key={skill.skill}
+              style={{
+                marginBottom: "1rem",
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                textAlign: "left",
+              }}
+            >
+              <span style={{ flex: 1 }}>
+                <strong>{skill.skill}</strong> (
+                {new Date(skill.dateGained).toLocaleDateString()})
+              </span>
+              <select
+                aria-label={`Proficiency for ${skill.skill}`}
+                value={skill.proficiency}
+                onChange={(e) => handleProficiencyChange(skill.skill, e.target.value)}
+                style={{ padding: "0.25rem" }}
+              >
+                {PROFICIENCY_LABELS.map((label, value) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={() => handleDeleteSkill(skill.skill)}
+                style={{
+                  padding: "0.25rem 0.75rem",
+                  backgroundColor: "#dc3545",
+                  color: "#fff",
+                  border: "none",
+                  cursor: "pointer",
+                }}
+              >
+                Delete
+              </button>
             </li>
           ))
         ) : (
-          <p>No skills added yet.</p>
+          <li>No skills added yet.</li>
         )}
       </ul>
     </div>

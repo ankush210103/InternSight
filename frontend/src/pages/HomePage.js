@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
 import { useAuth } from "../authContext";
+import api, { getErrorMessage } from "../services/api";
 
 const HomePage = () => {
   const { user } = useAuth();
@@ -13,12 +13,11 @@ const HomePage = () => {
   useEffect(() => {
     const fetchApplications = async () => {
       try {
-        const response = await axios.get(
-          `http://localhost:5000/api/applications?userId=${user.userId}`
-        );
+        setError("");
+        const response = await api.get("/applications");
         setApplications(response.data);
       } catch (err) {
-        setError(err.response?.data?.message || "Error fetching applications.");
+        setError(getErrorMessage(err, "Error fetching applications."));
       }
     };
 
@@ -35,67 +34,58 @@ const HomePage = () => {
     );
   }
 
-  const handleSkillRecommendations = async (company, job) => {
+  // Runs one of the AI endpoints for an application and shows the result in the modal
+  const runAiAction = async (endpoint, applicationId, toOutput, fallbackError) => {
+    setOutput(null);
     setLoading(true);
     setModalVisible(true);
     try {
-      const response = await axios.post(
-        "http://localhost:5000/api/applications/skillRecommendations",
-        { userId: user.userId, company, job },
-        { headers: { Authorization: `Bearer ${user.token}` } }
-      );
-      setOutput({ type: "skills", data: response.data.skillRecommendations });
+      const response = await api.post(`/applications/${endpoint}`, {
+        applicationId,
+      });
+      setOutput(toOutput(response.data));
     } catch (err) {
-      setOutput({ type: "error", message: err.response?.data?.message || "Error fetching skill recommendations." });
+      setOutput({ type: "error", message: getErrorMessage(err, fallbackError) });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleInterviewPrep = async (company, job) => {
-    setLoading(true);
-    setModalVisible(true);
-    try {
-      const response = await axios.post(
-        "http://localhost:5000/api/applications/interviewPrep",
-        { userId: user.userId, company, job },
-        { headers: { Authorization: `Bearer ${user.token}` } }
-      );
-      setOutput({ type: "interview", data: response.data.recommendations });
-    } catch (err) {
-      setOutput({ type: "error", message: err.response?.data?.message || "Error fetching interview prep tips." });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const handleSkillRecommendations = (applicationId) =>
+    runAiAction(
+      "skillRecommendations",
+      applicationId,
+      (data) => ({ type: "skills", data: data.skillRecommendations || [] }),
+      "Error fetching skill recommendations."
+    );
 
-  const handleSkillAnalysis = async (company, job) => {
-    setLoading(true);
-    setModalVisible(true);
-    try {
-      const response = await axios.post(
-        "http://localhost:5000/api/applications/skillAnalysis",
-        { userId: user.userId, company, job },
-        { headers: { Authorization: `Bearer ${user.token}` } }
-      );
-      setOutput({ type: "skillAnalysis", data: response.data });
-    } catch (err) {
-      setOutput({ type: "error", message: err.response?.data?.message || "Error fetching skill analysis." });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const handleInterviewPrep = (applicationId) =>
+    runAiAction(
+      "interviewPrep",
+      applicationId,
+      (data) => ({ type: "interview", data: data.recommendations || [] }),
+      "Error fetching interview prep tips."
+    );
+
+  const handleSkillAnalysis = (applicationId) =>
+    runAiAction(
+      "skillAnalysis",
+      applicationId,
+      (data) => ({ type: "skillAnalysis", data }),
+      "Error fetching skill analysis."
+    );
 
   const handleDeleteApplication = async (applicationId) => {
+    if (!window.confirm("Delete this application?")) return;
     try {
-      await axios.delete(`http://localhost:5000/api/applications/${applicationId}`, {
-        headers: { Authorization: `Bearer ${user.token}` },
-      });
-      setApplications(applications.filter((app) => app._id !== applicationId));
+      await api.delete(`/applications/${applicationId}`);
+      setApplications((apps) => apps.filter((app) => app._id !== applicationId));
     } catch (err) {
-      alert(err.response?.data?.message || "Error deleting application.");
+      alert(getErrorMessage(err, "Error deleting application."));
     }
   };
+
+  const listOrNone = (items) => (items?.length ? items.join(", ") : "None");
 
   const truncateText = (text, maxLines = 4) => {
     const lineLimit = 100 * maxLines;
@@ -117,19 +107,19 @@ const HomePage = () => {
               <p><strong>Contact Info:</strong> {app.contactInfo}</p>
               <div style={styles.buttonGroup}>
                 <button
-                  onClick={() => handleSkillRecommendations(app.company, app.job)}
+                  onClick={() => handleSkillRecommendations(app._id)}
                   style={styles.buttonPrimary}
                 >
                   Get Skill Recommendations
                 </button>
                 <button
-                  onClick={() => handleInterviewPrep(app.company, app.job)}
+                  onClick={() => handleInterviewPrep(app._id)}
                   style={styles.buttonSuccess}
                 >
                   Get Interview Prep Tips
                 </button>
                 <button
-                  onClick={() => handleSkillAnalysis(app.company, app.job)}
+                  onClick={() => handleSkillAnalysis(app._id)}
                   style={styles.buttonSecondary}
                 >
                   Skill Analysis for Job
@@ -165,6 +155,9 @@ const HomePage = () => {
                 {output?.type === "skills" && (
                   <div>
                     <h4>Recommended Skills:</h4>
+                    {output.data.length === 0 && (
+                      <p>You already have every skill this job asks for. 🎉</p>
+                    )}
                     <ul style={styles.scrollableList}>
                       {output.data.map((skill, index) => (
                         <li key={index} style={styles.itemCard}>
@@ -185,7 +178,7 @@ const HomePage = () => {
                       {output.data.map((tip, index) => (
                         <li key={index} style={styles.itemCard}>
                           <p><strong>Platform Name:</strong> {tip.platformName}</p>
-                          <p><strong>URL:</strong> {tip.url}</p>
+                          <p><strong>URL:</strong> <a href={tip.url} target="_blank" rel="noopener noreferrer">{tip.url}</a></p>
                           <p><strong>Focus:</strong> {tip.focus}</p>
                           <p><strong>Category:</strong> {tip.category}</p>
                         </li>
@@ -198,9 +191,9 @@ const HomePage = () => {
                   <div>
                     <h4>Skill Analysis:</h4>
                     <div style={styles.itemCard}>
-                      <p><strong>Matched Skills:</strong> {output.data.matchedSkills.join(", ")}</p>
-                      <p><strong>Improve Skills:</strong> {output.data.improveSkills.join(", ")}</p>
-                      <p><strong>Missing Skills:</strong> {output.data.missingSkills.join(", ")}</p>
+                      <p><strong>Matched Skills:</strong> {listOrNone(output.data.matchedSkills)}</p>
+                      <p><strong>Improve Skills:</strong> {listOrNone(output.data.improveSkills)}</p>
+                      <p><strong>Missing Skills:</strong> {listOrNone(output.data.missingSkills)}</p>
                     </div>
                   </div>
                 )}

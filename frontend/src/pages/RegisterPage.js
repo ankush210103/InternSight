@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../authContext";
 import { registerUser } from "../services/authService";
 
@@ -82,9 +82,9 @@ const Register = () => {
         {error && <p style={{ ...styles.feedback, color: "red" }}>{error}</p>}
         <p style={styles.redirect}>
           Already have an account?{" "}
-          <a href="/login" style={styles.link}>
+          <Link to="/login" style={styles.link}>
             Login
-          </a>
+          </Link>
         </p>
       </div>
     </div>

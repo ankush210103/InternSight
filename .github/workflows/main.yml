@@ -1,36 +1,47 @@
-name: Deploy React App to Netlify
+name: MERN CI/CD Pipeline
 
 on:
   push:
-    branches:
-      - main  # or your deployment branch
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
 
     steps:
-      - name: 📥 Checkout Repository
-        uses: actions/checkout@v3
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      - name: 🛠️ Setup Node.js
-        uses: actions/setup-node@v3
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 20
 
-      - name: 📦 Install Dependencies and Build React App
+      # Install and build frontend
+      - name: Install and build frontend
+        working-directory: ./frontend
+        env:
+          REACT_APP_API_URL: ${{ vars.REACT_APP_API_URL }}
         run: |
-          cd frontend
-          npm install
+          npm ci
           npm run build
 
-      - name: 🚀 Deploy to Netlify
-        uses: nwtgck/actions-netlify@v2.0
+      # Install and test backend
+      - name: Install and test backend
+        working-directory: ./backend
+        run: |
+          npm ci
+          npm test
+
+      # Deploy to Netlify (only on pushes to main, and only if the secrets are configured)
+      - name: Deploy frontend to Netlify
+        if: github.event_name == 'push' && env.NETLIFY_AUTH_TOKEN != ''
+        uses: nwtgck/actions-netlify@v3.0
         with:
-          publish-dir: ./frontend/build
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          publish-dir: './frontend/build'
+          production-deploy: true

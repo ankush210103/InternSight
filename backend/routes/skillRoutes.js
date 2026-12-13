@@ -5,19 +5,23 @@ const {
   deleteSkill,
   getSkillsByUser,
 } = require("../controllers/skillController");
-// const auth = require("../middleware/auth");
+const auth = require("../middleware/auth");
+
 const router = express.Router();
 
-// Route to add a new skill to the user
+// Every skill route requires a logged-in user
+router.use(auth);
+
+// Get all skills of the logged-in user
+router.get("/", getSkillsByUser);
+
+// Add a new skill
 router.post("/", addSkill);
 
-// Route to update an existing skill of the user
+// Update an existing skill (identified by name in the body)
 router.put("/", updateSkill);
 
-// Route to delete a skill from the user
+// Delete a skill (identified by name in the body)
 router.delete("/", deleteSkill);
-
-// Route to get all skills of a user
-router.get("/", getSkillsByUser);
 
 module.exports = router;
