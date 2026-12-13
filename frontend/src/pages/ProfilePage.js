@@ -3,6 +3,7 @@ import api, { getErrorMessage } from "../services/api";
 import { useAuth } from "../authContext";
 import {
   CodeIcon,
+  FolderIcon,
   GithubIcon,
   LinkedinIcon,
   LinkIcon,
@@ -10,6 +11,7 @@ import {
   UploadIcon,
 } from "../components/Icons";
 import { LEVELS, initials, levelChipClass } from "../utils/format";
+import { PageHead } from "../components/ui";
 
 const LINKS = [
   { key: "github", label: "GitHub", Icon: GithubIcon },
@@ -18,7 +20,6 @@ const LINKS = [
   { key: "portfolio", label: "Portfolio", Icon: LinkIcon },
 ];
 
-const strengthColor = (score) => (score >= 70 ? "var(--green-bar)" : score >= 40 ? "var(--amber)" : "var(--red)");
 
 /* ---------- Header: name, details, resume, strength ---------- */
 const ProfileHeader = ({ profile, onSave, onResume, uploading }) => {
@@ -49,10 +50,12 @@ const ProfileHeader = ({ profile, onSave, onResume, uploading }) => {
   const { score, hint } = profile.strength;
 
   return (
-    <section className="card">
+    <section className="card profile-card animate-in">
+      <div className="profile-cover" />
+      <div className="profile-body">
       <div className="profile-head">
         <div className="avatar" aria-hidden="true">{initials(profile.name)}</div>
-        <div style={{ flex: 1, minWidth: 200 }}>
+        <div style={{ flex: 1, minWidth: 200, marginTop: 50 }}>
           <h1 className="profile-name">{profile.name}</h1>
           <div className="muted">
             {subtitle || "Add your degree, college, graduation year and city"}{" "}
@@ -61,7 +64,7 @@ const ProfileHeader = ({ profile, onSave, onResume, uploading }) => {
             </button>
           </div>
         </div>
-        <div style={{ textAlign: "right" }}>
+        <div style={{ textAlign: "right", marginTop: 50 }}>
           <input
             ref={fileRef}
             type="file"
@@ -73,7 +76,7 @@ const ProfileHeader = ({ profile, onSave, onResume, uploading }) => {
               if (file) onResume(file);
             }}
           />
-          <button type="button" className="btn" onClick={() => fileRef.current.click()} disabled={uploading}>
+          <button type="button" className="btn btn-primary" onClick={() => fileRef.current.click()} disabled={uploading}>
             <UploadIcon /> {uploading ? "Reading resume…" : profile.resumeFileName ? "Update resume" : "Upload resume"}
           </button>
           {profile.resumeFileName && (
@@ -101,9 +104,12 @@ const ProfileHeader = ({ profile, onSave, onResume, uploading }) => {
       )}
 
       <div style={{ marginTop: 24 }}>
-        <div className="muted" id="strength-label">Profile strength · {score}%</div>
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <strong id="strength-label">Profile strength</strong>
+          <span className="badge">{score}%</span>
+        </div>
         <div
-          className="bar"
+          className="bar strength-bar"
           style={{ margin: "8px 0" }}
           role="progressbar"
           aria-labelledby="strength-label"
@@ -111,9 +117,10 @@ const ProfileHeader = ({ profile, onSave, onResume, uploading }) => {
           aria-valuemin={0}
           aria-valuemax={100}
         >
-          <div style={{ width: `${score}%`, background: strengthColor(score) }} />
+          <div style={{ width: `${score}%` }} />
         </div>
         <div className="muted">{hint}</div>
+      </div>
       </div>
     </section>
   );
@@ -147,7 +154,7 @@ const RolesAndLinks = ({ profile, onSave }) => {
   const present = LINKS.filter((l) => profile.links?.[l.key]);
 
   return (
-    <section className="card">
+    <section className="card animate-in" style={{ "--i": 1 }}>
       <p className="card-label">Target roles</p>
       <div className="chips">
         {profile.targetRoles.map((role) => (
@@ -172,7 +179,7 @@ const RolesAndLinks = ({ profile, onSave }) => {
           </form>
         ) : (
           profile.targetRoles.length < 5 && (
-            <button type="button" className="chip" onClick={() => setAddingRole(true)}>+ Add</button>
+            <button type="button" className="chip chip-dashed" onClick={() => setAddingRole(true)}>+ Add role</button>
           )
         )}
       </div>
@@ -252,7 +259,7 @@ const SkillsCard = ({ skills, onChanged }) => {
   const current = skills.find((s) => s.name === selected);
 
   return (
-    <section className="card">
+    <section className="card animate-in" style={{ "--i": 2 }}>
       <p className="card-label">
         Skills{fromResume && <> · from resume <SparkleIcon size={15} /></>}
       </p>
@@ -267,6 +274,7 @@ const SkillsCard = ({ skills, onChanged }) => {
             aria-pressed={selected === s.name}
             title={s.source === "resume" ? "Found in your resume. Click to edit" : "Click to edit"}
           >
+            <span className="chip-dot" />
             {s.name} · {s.level}
           </button>
         ))}
@@ -336,7 +344,7 @@ const ProjectsCard = ({ projects, onSave }) => {
   const set = (f) => (e) => setForm((s) => ({ ...s, [f]: e.target.value }));
 
   return (
-    <section className="card">
+    <section className="card animate-in" style={{ "--i": 3 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <p className="card-label" style={{ margin: 0 }}>Projects</p>
         {!adding && <button type="button" className="btn btn-sm" onClick={() => setAdding(true)}>+ Add project</button>}
@@ -344,10 +352,13 @@ const ProjectsCard = ({ projects, onSave }) => {
       {projects.length === 0 && !adding && <p className="muted small">Projects are the strongest proof of your skills. Add one.</p>}
       <ul style={{ listStyle: "none", padding: 0, margin: "12px 0 0" }}>
         {projects.map((p) => (
-          <li key={p._id} className="row" style={{ marginBottom: 10, justifyContent: "space-between" }}>
-            <div>
+          <li key={p._id} className="project-item">
+            <div className="row" style={{ gap: 10 }}>
+              <span className="icon-badge" style={{ background: "var(--brand-soft)", color: "var(--brand)" }}><FolderIcon size={17} /></span>
+              <div>
               {p.link ? <a href={p.link} target="_blank" rel="noopener noreferrer"><strong>{p.title}</strong></a> : <strong>{p.title}</strong>}
-              {p.techStack?.length > 0 && <span className="muted"> · {p.techStack.join(", ")}</span>}
+              {p.techStack?.length > 0 && <div className="muted small">{p.techStack.join(" · ")}</div>}
+              </div>
             </div>
             <button type="button" className="btn btn-sm btn-danger" onClick={() => remove(p._id)} aria-label={`Remove ${p.title}`}>Remove</button>
           </li>
@@ -435,7 +446,7 @@ const ProfilePage = () => {
 
   return (
     <div className="container">
-      <h2 className="page-title">Career profile</h2>
+      <PageHead title="Career profile" subtitle="Tell us about yourself once. Readiness and roadmaps build on it." />
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
       <div className="stack">

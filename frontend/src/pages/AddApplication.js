@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api, { getErrorMessage } from "../services/api";
 import { STATUSES, toDateInput } from "../utils/format";
+import { PageHead } from "../components/ui";
+import { SparkleIcon } from "../components/Icons";
 
 const emptyForm = () => ({
   company: "",
@@ -62,8 +64,8 @@ const AddApplicationPage = () => {
 
   return (
     <div className="container" style={{ maxWidth: 760 }}>
-      <h2 className="page-title">Add application</h2>
-      <section className="card">
+      <PageHead title="Add an application" subtitle="Paste the job description. The AI pulls out the skills it asks for and updates your readiness." />
+      <section className="card animate-in" style={{ "--i": 1 }}>
         <form onSubmit={handleSubmit}>
           <div className="row">
             <label className="field grow">
@@ -132,7 +134,7 @@ const AddApplicationPage = () => {
           </label>
 
           <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? "Saving and reading the job description…" : "Add application"}
+            <SparkleIcon size={16} /> {saving ? "Saving and reading the job description…" : "Add application"}
           </button>
         </form>
 

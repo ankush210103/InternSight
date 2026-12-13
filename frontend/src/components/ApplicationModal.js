@@ -1,7 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import api, { getErrorMessage } from "../services/api";
 import { SparkleIcon } from "./Icons";
-import { STATUSES, shortDate, toDateInput, toLocalInput } from "../utils/format";
+import { CompanyAvatar } from "./ui";
+import { STATUSES, shortDate, statusLabel, toDateInput, toLocalInput } from "../utils/format";
+
+const STAGE_BADGE = {
+  applied: ["var(--applied-soft)", "var(--applied)"],
+  online_test: ["var(--test-soft)", "#b45309"],
+  interview: ["var(--interview-soft)", "var(--interview)"],
+  offer: ["var(--offer-soft)", "var(--green)"],
+  rejected: ["var(--rejected-soft)", "var(--red)"],
+};
 
 const AI_ACTIONS = {
   skillAnalysis: { label: "Skill gap analysis", loading: "Comparing the job with your skills…" },
@@ -130,11 +139,22 @@ const ApplicationModal = ({ application, initialAction, onClose, onSaved, onDele
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
         <button ref={closeRef} className="modal-close" onClick={onClose} aria-label="Close">×</button>
 
-        <h2 id="app-modal-title" style={{ margin: "0 0 2px" }}>{application.company}</h2>
-        <p className="muted" style={{ marginTop: 0 }}>
-          {application.job}
-          {application.appliedOn && ` · applied ${shortDate(application.appliedOn)}`}
-        </p>
+        <div className="row" style={{ gap: 14, marginBottom: 16, paddingRight: 40 }}>
+          <CompanyAvatar name={application.company} />
+          <div style={{ flex: 1 }}>
+            <h2 id="app-modal-title" style={{ margin: 0 }}>{application.company}</h2>
+            <div className="muted">
+              {application.job}
+              {application.appliedOn && ` · applied ${shortDate(application.appliedOn)}`}
+            </div>
+          </div>
+          <span
+            className="badge"
+            style={{ background: STAGE_BADGE[application.status][0], color: STAGE_BADGE[application.status][1] }}
+          >
+            {statusLabel(application.status)}
+          </span>
+        </div>
 
         {application.requiredSkills?.length > 0 && (
           <div className="chips" style={{ marginBottom: 16 }} aria-label="Skills this job asks for">
@@ -152,7 +172,7 @@ const ApplicationModal = ({ application, initialAction, onClose, onSaved, onDele
             <button
               key={key}
               type="button"
-              className="btn btn-sm"
+              className="btn btn-soft btn-sm"
               onClick={() => runAi(key)}
               disabled={ai?.loading}
             >

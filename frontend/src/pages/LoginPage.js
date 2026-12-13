@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../authContext";
+import AuthHero from "../components/AuthHero";
 import { loginUser } from "../services/authService";
 
 const LoginPage = () => {
@@ -37,9 +38,11 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="auth-wrap">
+    <div className="auth-split">
+      <AuthHero />
+      <div className="auth-form-side">
       <section className="card auth-card">
-        <h1 style={{ margin: "0 0 4px", fontSize: 26 }}>Welcome back</h1>
+        <h1>Welcome back</h1>
         <p className="muted" style={{ marginTop: 0 }}>
           Log in to track your applications and job readiness.
         </p>
@@ -64,6 +67,7 @@ const LoginPage = () => {
           Don't have an account? <Link to="/register">Register</Link>
         </p>
       </section>
+      </div>
     </div>
   );
 };
