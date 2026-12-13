@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../authContext";
 import { loginUser } from "../services/authService";
 
@@ -25,6 +25,7 @@ const LoginPage = () => {
         email: data.email,
         userId: data.userId,
         username: data.username,
+        token: data.token,
       });
       navigate("/home");
     } catch (err) {
@@ -135,9 +136,9 @@ const LoginPage = () => {
         {error && <p style={styles.error}>{error}</p>}
         <p style={styles.register}>
           Don't have an account?{" "}
-          <a href="/register" style={styles.link}>
+          <Link to="/register" style={styles.link}>
             Register
-          </a>
+          </Link>
         </p>
       </div>
     </div>

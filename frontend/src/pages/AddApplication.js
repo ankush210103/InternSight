@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import axios from "axios";
 import { useAuth } from "../authContext";
+import api, { getErrorMessage } from "../services/api";
 
 const AddApplicationPage = () => {
   const { user } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     company: "",
     job: "",
@@ -23,11 +24,9 @@ const AddApplicationPage = () => {
     e.preventDefault();
     setMessage("");
     setError("");
+    setSubmitting(true);
     try {
-      await axios.post("https://internsightbackend.onrender.com/api/applications", {
-        ...formData,
-        userId: user.userId,
-      });
+      await api.post("/applications", formData);
       setMessage("✅ Application added successfully!");
       setFormData({
         company: "",
@@ -37,10 +36,19 @@ const AddApplicationPage = () => {
         contactInfo: "",
       });
     } catch (err) {
-      setError(err.response?.data?.message || "❌ Error adding application.");
+      setError(getErrorMessage(err, "❌ Error adding application."));
+    } finally {
+      setSubmitting(false);
     }
   };
-  
+
+  if (!user) {
+    return (
+      <div style={styles.page}>
+        <h2>Please log in to add applications.</h2>
+      </div>
+    );
+  }
 
   return (
     <div style={styles.page}>
@@ -89,8 +97,8 @@ const AddApplicationPage = () => {
             onChange={handleChange}
             style={styles.input}
           />
-          <button type="submit" style={styles.button}>
-            ➕ Add Application
+          <button type="submit" style={styles.button} disabled={submitting}>
+            {submitting ? "Saving..." : "➕ Add Application"}
           </button>
         </form>
         {message && <p style={styles.success}>{message}</p>}

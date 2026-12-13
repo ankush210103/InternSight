@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
 import { useAuth } from "../authContext"; // Hook for user authentication
+import api, { getErrorMessage } from "../services/api";
 import { Line, Bar } from "react-chartjs-2";
 import {
   Chart as ChartJS,
@@ -40,17 +40,15 @@ const SkillsProgress = () => {
     }
 
     const fetchSkillsData = async () => {
+      setError(null);
+      setLoading(true);
       try {
-        console.log(user);
-        // Make sure the URL is correct and user.userId is passed correctly
-        const response = await axios.get(
-          `http://localhost:5000/api/skills/?userId=${user.userId}`
-        );
+        const response = await api.get("/skills");
         setSkillsData(response.data);
-        setLoading(false); // Stop loading once data is fetched
       } catch (err) {
-        setError("Failed to fetch data");
-        setLoading(false); // Stop loading if there's an error
+        setError(getErrorMessage(err, "Failed to fetch data"));
+      } finally {
+        setLoading(false);
       }
     };
 

@@ -1,35 +1,28 @@
-import axios from "axios";
-
-const API_BASE_URL = "http://localhost:5000"; // Replace with your backend's base URL
+import api, { getErrorMessage } from "./api";
 
 export const registerUser = async (userData) => {
   try {
-    const response = await axios.post(`${API_BASE_URL}/api/users/register`, userData);
+    const response = await api.post("/users/register", userData);
     return response.data;
   } catch (error) {
-    throw error.response.data;
+    throw new Error(getErrorMessage(error, "Registration failed."));
   }
 };
 
 export const loginUser = async (credentials) => {
   try {
-    const response = await axios.post(`${API_BASE_URL}/api/users/login`, credentials, {
-      withCredentials: true, // Allow cookies to be sent with requests
-    });
-    console.log(response.data)
+    const response = await api.post("/users/login", credentials);
     return response.data;
   } catch (error) {
-    throw error.response.data;
+    throw new Error(getErrorMessage(error, "Invalid email or password."));
   }
 };
 
 export const logoutUser = async () => {
   try {
-    const response = await axios.post(`${API_BASE_URL}/api/users/logout`, {}, {
-      withCredentials: true,
-    });
+    const response = await api.post("/users/logout");
     return response.data;
   } catch (error) {
-    throw error.response.data;
+    throw new Error(getErrorMessage(error, "Logout failed."));
   }
 };

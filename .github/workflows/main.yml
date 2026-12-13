@@ -9,36 +9,39 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 20
 
       # Install and build frontend
-      - name: Install frontend dependencies
+      - name: Install and build frontend
         working-directory: ./frontend
+        env:
+          REACT_APP_API_URL: ${{ vars.REACT_APP_API_URL }}
         run: |
-          npm install
+          npm ci
           npm run build
 
       # Install and test backend
-      - name: Install backend dependencies
+      - name: Install and test backend
         working-directory: ./backend
         run: |
-          npm install
-          npm test || echo "No tests found"
+          npm ci
+          npm test
 
-      # Deploy to Netlify
+      # Deploy to Netlify (only on pushes to main, and only if the secrets are configured)
       - name: Deploy frontend to Netlify
-        uses: nwtgck/actions-netlify@v2.0
+        if: github.event_name == 'push' && env.NETLIFY_AUTH_TOKEN != ''
+        uses: nwtgck/actions-netlify@v3.0
         with:
-          publish-dir: './client/build'
-          production: true
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          publish-dir: './frontend/build'
+          production-deploy: true
