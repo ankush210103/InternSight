@@ -29,7 +29,7 @@ connectDB();
 // Comma-separated list of allowed frontend origins
 const allowedOrigins = (
   process.env.CLIENT_URL ||
-  "http://localhost:3000,https://marvelous-nougat-fb7e17.netlify.app"
+  "http://localhost:3000,https://insight-intern.netlify.app,https://marvelous-nougat-fb7e17.netlify.app"
 )
   .split(",")
   .map((o) => o.trim());
