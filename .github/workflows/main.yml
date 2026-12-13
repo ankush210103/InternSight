@@ -1,4 +1,4 @@
-name: MERN CI/CD Pipeline
+name: CI
 
 on:
   push:
@@ -7,11 +7,8 @@ on:
     branches: [main]
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
-    env:
-      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
 
     steps:
       - name: Checkout code
@@ -38,10 +35,5 @@ jobs:
           npm ci
           npm test
 
-      # Deploy to Netlify (only on pushes to main, and only if the secrets are configured)
-      - name: Deploy frontend to Netlify
-        if: github.event_name == 'push' && env.NETLIFY_AUTH_TOKEN != ''
-        uses: nwtgck/actions-netlify@v3.0
-        with:
-          publish-dir: './frontend/build'
-          production-deploy: true
+      # Deployment: Netlify builds the frontend from this repo (see netlify.toml)
+      # and Render deploys the backend, so CI only checks that both build.

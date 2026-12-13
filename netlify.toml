@@ -1,0 +1,15 @@
+# Netlify build settings for the React frontend (the backend runs on Render).
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "build"
+
+[build.environment]
+  NODE_VERSION = "20"
+  REACT_APP_API_URL = "https://internsightbackend.onrender.com"
+
+# Single-page app: serve index.html for client-side routes like /profile
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
