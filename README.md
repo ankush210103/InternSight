@@ -37,8 +37,17 @@
 - 📊 **Visual Skill Progress Tracking**  
   Interactive charts and graphs display a user's progress in various skill domains, making improvement tangible and motivating.
 
-- 📁 **Application Tracker**  
-  Users can log and manage job/internship applications, keeping tabs on their progress.
+- 📁 **Application Pipeline**  
+  A Kanban board (Applied → Online test → Interview → Offer, plus Rejected) with drag and drop, stats (total, this week, response rate, interviews) and reminders to follow up or prepare for upcoming rounds.
+
+- 👤 **Career Profile**  
+  Target roles, links, projects and skills. Upload a PDF resume and the AI extracts your skills and levels. A profile strength meter suggests what to add next.
+
+- 🎯 **Job Readiness**  
+  Each saved job description is analysed once by the AI. Readiness per target role = share of required skills you already have; the top missing skills come from a MongoDB aggregation across your saved jobs.
+
+- 🗺️ **Learning Roadmaps**  
+  One click generates a 4-step plan for a missing skill, with due dates and checkboxes that save your progress.
 
 ---
 

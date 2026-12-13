@@ -1,170 +1,157 @@
-import React, { useState } from "react";
-import { useAuth } from "../authContext";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import api, { getErrorMessage } from "../services/api";
+import { STATUSES, toDateInput } from "../utils/format";
+
+const emptyForm = () => ({
+  company: "",
+  job: "",
+  role: "",
+  jobDetails: "",
+  status: "applied",
+  appliedOn: toDateInput(new Date()),
+  eventLabel: "",
+  eventDate: "",
+  contactInfo: "",
+});
 
 const AddApplicationPage = () => {
-  const { user } = useAuth();
-  const [submitting, setSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    company: "",
-    job: "",
-    jobDetails: "",
-    deadline: "",
-    contactInfo: "",
-  });
-  const [message, setMessage] = useState("");
+  const [form, setForm] = useState(emptyForm);
+  const [roles, setRoles] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState(null); // { application, warning }
   const [error, setError] = useState("");
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
-  };
+  useEffect(() => {
+    api
+      .get("/profile")
+      .then((res) => setRoles(res.data.targetRoles || []))
+      .catch(() => {});
+  }, []);
+
+  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setMessage("");
     setError("");
-    setSubmitting(true);
+    setResult(null);
+    setSaving(true);
     try {
-      await api.post("/applications", formData);
-      setMessage("✅ Application added successfully!");
-      setFormData({
-        company: "",
-        job: "",
-        jobDetails: "",
-        deadline: "",
-        contactInfo: "",
+      const res = await api.post("/applications", {
+        company: form.company,
+        job: form.job,
+        role: form.role,
+        jobDetails: form.jobDetails,
+        status: form.status,
+        appliedOn: form.appliedOn,
+        contactInfo: form.contactInfo,
+        nextEvent: form.eventDate
+          ? { label: form.eventLabel, date: new Date(form.eventDate).toISOString() }
+          : undefined,
       });
+      setResult(res.data);
+      setForm(emptyForm());
     } catch (err) {
-      setError(getErrorMessage(err, "❌ Error adding application."));
+      setError(getErrorMessage(err, "Could not add the application."));
     } finally {
-      setSubmitting(false);
+      setSaving(false);
     }
   };
 
-  if (!user) {
-    return (
-      <div style={styles.page}>
-        <h2>Please log in to add applications.</h2>
-      </div>
-    );
-  }
+  const showEvent = form.status === "online_test" || form.status === "interview";
 
   return (
-    <div style={styles.page}>
-      <div style={styles.card}>
-        <h2 style={styles.heading}>📄 Add New Job Application</h2>
+    <div className="container" style={{ maxWidth: 760 }}>
+      <h2 className="page-title">Add application</h2>
+      <section className="card">
         <form onSubmit={handleSubmit}>
-          <input
-            type="text"
-            name="company"
-            placeholder="Company Name"
-            value={formData.company}
-            onChange={handleChange}
-            required
-            style={styles.input}
-          />
-          <input
-            type="text"
-            name="job"
-            placeholder="Job Title"
-            value={formData.job}
-            onChange={handleChange}
-            required
-            style={styles.input}
-          />
-          <textarea
-            name="jobDetails"
-            placeholder="Job Details"
-            value={formData.jobDetails}
-            onChange={handleChange}
-            required
-            style={{ ...styles.input, height: "100px", resize: "vertical" }}
-          />
-          <input
-            type="date"
-            name="deadline"
-            value={formData.deadline}
-            onChange={handleChange}
-            required
-            style={styles.input}
-          />
-          <input
-            type="text"
-            name="contactInfo"
-            placeholder="Contact Information"
-            value={formData.contactInfo}
-            onChange={handleChange}
-            style={styles.input}
-          />
-          <button type="submit" style={styles.button} disabled={submitting}>
-            {submitting ? "Saving..." : "➕ Add Application"}
+          <div className="row">
+            <label className="field grow">
+              <span>Company</span>
+              <input className="input" value={form.company} onChange={set("company")} required />
+            </label>
+            <label className="field grow">
+              <span>Job title</span>
+              <input className="input" value={form.job} onChange={set("job")} placeholder="e.g. SDE intern" required />
+            </label>
+          </div>
+
+          <div className="row">
+            <label className="field grow">
+              <span>Target role</span>
+              {roles.length ? (
+                <select className="select" value={form.role} onChange={set("role")}>
+                  <option value="">None</option>
+                  {roles.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+              ) : (
+                <input className="input" value={form.role} onChange={set("role")} placeholder="Add target roles on your profile" />
+              )}
+            </label>
+            <label className="field grow">
+              <span>Stage</span>
+              <select className="select" value={form.status} onChange={set("status")}>
+                {STATUSES.filter((s) => s.key !== "rejected").map((s) => (
+                  <option key={s.key} value={s.key}>{s.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field" style={{ width: 170 }}>
+              <span>Applied on</span>
+              <input className="input" type="date" value={form.appliedOn} onChange={set("appliedOn")} />
+            </label>
+          </div>
+
+          {showEvent && (
+            <div className="row">
+              <label className="field grow">
+                <span>Next event</span>
+                <input className="input" value={form.eventLabel} onChange={set("eventLabel")} placeholder="e.g. Round 1" />
+              </label>
+              <label className="field grow">
+                <span>Date and time</span>
+                <input className="input" type="datetime-local" value={form.eventDate} onChange={set("eventDate")} />
+              </label>
+            </div>
+          )}
+
+          <label className="field">
+            <span>Job description</span>
+            <textarea
+              className="textarea"
+              value={form.jobDetails}
+              onChange={set("jobDetails")}
+              placeholder="Paste the full job description. The AI reads it to find the skills it asks for."
+              required
+            />
+          </label>
+
+          <label className="field">
+            <span>Contact (optional)</span>
+            <input className="input" value={form.contactInfo} onChange={set("contactInfo")} placeholder="Recruiter name, email or phone" />
+          </label>
+
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {saving ? "Saving and reading the job description…" : "Add application"}
           </button>
         </form>
-        {message && <p style={styles.success}>{message}</p>}
-        {error && <p style={styles.error}>{error}</p>}
-      </div>
+
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {result && (
+          <div className={`alert ${result.warning ? "alert-warning" : "alert-success"}`} role="status">
+            <span>
+              Added {result.application.company}.{" "}
+              {result.warning ||
+                (result.application.requiredSkills?.length
+                  ? `Found ${result.application.requiredSkills.length} skills in the job description.`
+                  : "")}{" "}
+              <Link to="/">View the board</Link> · <Link to="/readiness">See readiness</Link>
+            </span>
+          </div>
+        )}
+      </section>
     </div>
   );
-};
-
-const styles = {
-  page: {
-    minHeight: "100vh",
-    background: "linear-gradient(to right, #e0f7fa, #fce4ec)",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: "20px",
-  },
-  card: {
-    backgroundColor: "#fff",
-    padding: "30px",
-    borderRadius: "16px",
-    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.1)",
-    width: "100%",
-    maxWidth: "600px",
-    textAlign: "center",
-  },
-  heading: {
-    marginBottom: "20px",
-    color: "#333",
-    fontSize: "24px",
-    fontWeight: "600",
-  },
-  input: {
-    padding: "12px 16px",
-    marginBottom: "12px",
-    width: "100%",
-    fontSize: "16px",
-    borderRadius: "8px",
-    border: "1px solid #ccc",
-    outline: "none",
-    boxSizing: "border-box",
-    transition: "border-color 0.3s ease",
-  },
-  button: {
-    width: "100%",
-    padding: "14px",
-    backgroundColor: "#007bff",
-    color: "#fff",
-    fontSize: "16px",
-    border: "none",
-    borderRadius: "8px",
-    cursor: "pointer",
-    fontWeight: "600",
-    transition: "background-color 0.3s",
-  },
-  success: {
-    color: "green",
-    marginTop: "16px",
-    fontWeight: "500",
-  },
-  error: {
-    color: "red",
-    marginTop: "16px",
-    fontWeight: "500",
-  },
 };
 
 export default AddApplicationPage;

@@ -1,92 +1,78 @@
 import React from "react";
-import { BrowserRouter as Router, Route, Routes, Link } from "react-router-dom";
-import { AuthProvider, useAuth } from "./authContext"; // Import useAuth from authContext
+import {
+  BrowserRouter as Router,
+  Route,
+  Routes,
+  Link,
+  NavLink,
+  Navigate,
+} from "react-router-dom";
+import { AuthProvider, useAuth } from "./authContext";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import HomePage from "./pages/HomePage";
 import ProfilePage from "./pages/ProfilePage";
 import AddApplicationPage from "./pages/AddApplication";
-import SkillsProgress from "./pages/SkillsProgress";
+import ReadinessPage from "./pages/ReadinessPage";
 import "./App.css";
-// Navbar Component
+
 const Navbar = () => {
-  const { user, logout } = useAuth(); // Correct usage of useAuth
+  const { user, logout } = useAuth();
 
   return (
-    <nav className="navbar">
-      <div className="navbar-container">
-        <Link to="/home" className="navbar-logo">
-          Job Analysis Portal
-        </Link>
-        <ul className="navbar-menu">
-          <li className="navbar-item">
-            <Link to="/home" className="navbar-link">
-              Home
-            </Link>
-          </li>
-
-          {!user ? (
-            <>
-              <li className="navbar-item">
-                <Link to="/login" className="navbar-link">
-                  Login
-                </Link>
-              </li>
-              <li className="navbar-item">
-                <Link to="/register" className="navbar-link">
-                  Register
-                </Link>
-              </li>
-            </>
-          ) : (
-            <>
-              <li className="navbar-item">
-                <Link to="/profile" className="navbar-link">
-                  Profile
-                </Link>
-              </li>
-              <li className="navbar-item">
-                <Link to="/addApplication" className="navbar-link">
-                  Add Application
-                </Link>
-              </li>
-              <li className="navbar-item">
-                <Link to="/skillsProgress" className="navbar-link">
-                  Skills Progress
-                </Link>{" "}
-                {/* Add Skills Progress link */}
-              </li>
-              <li className="navbar-item">
-                <button onClick={logout} className="navbar-button">
-                  Logout
-                </button>
-              </li>
-            </>
-          )}
-        </ul>
+    <nav className="navbar" aria-label="Main">
+      <Link to="/" className="navbar-brand">
+        InternSight
+      </Link>
+      <div className="navbar-links">
+        {user ? (
+          <>
+            <NavLink to="/" end>
+              Applications
+            </NavLink>
+            <NavLink to="/profile">Profile</NavLink>
+            <NavLink to="/readiness">Readiness</NavLink>
+            <NavLink to="/add">Add</NavLink>
+            <button type="button" className="btn btn-sm" onClick={logout}>
+              Log out
+            </button>
+          </>
+        ) : (
+          <>
+            <NavLink to="/login">Log in</NavLink>
+            <NavLink to="/register">Register</NavLink>
+          </>
+        )}
       </div>
     </nav>
   );
 };
 
-// Main App component
-const App = () => {
-  return (
-    <AuthProvider>
-      <Router>
-        <Navbar />
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/home" element={<HomePage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/addApplication" element={<AddApplicationPage />} />
-          <Route path="/skillsProgress" element={<SkillsProgress />} />
-        </Routes>
-      </Router>
-    </AuthProvider>
-  );
+// Sends logged-out visitors to the login page
+const Protected = ({ children }) => {
+  const { user } = useAuth();
+  return user ? children : <Navigate to="/login" replace />;
 };
+
+const App = () => (
+  <AuthProvider>
+    <Router>
+      <Navbar />
+      <Routes>
+        <Route path="/" element={<Protected><HomePage /></Protected>} />
+        <Route path="/profile" element={<Protected><ProfilePage /></Protected>} />
+        <Route path="/readiness" element={<Protected><ReadinessPage /></Protected>} />
+        <Route path="/add" element={<Protected><AddApplicationPage /></Protected>} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        {/* Old addresses */}
+        <Route path="/home" element={<Navigate to="/" replace />} />
+        <Route path="/addApplication" element={<Navigate to="/add" replace />} />
+        <Route path="/skillsProgress" element={<Navigate to="/readiness" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Router>
+  </AuthProvider>
+);
 
 export default App;
