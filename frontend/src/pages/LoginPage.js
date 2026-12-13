@@ -1,14 +1,16 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../authContext";
 import { loginUser } from "../services/authService";
 
 const LoginPage = () => {
-  const { login } = useAuth();
+  const { user, login } = useAuth();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  if (user) return <Navigate to="/" replace />;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -27,120 +29,41 @@ const LoginPage = () => {
         username: data.username,
         token: data.token,
       });
-      navigate("/home");
+      navigate("/");
     } catch (err) {
       setError(err.message || "Invalid email or password");
-    } finally {
       setLoading(false);
     }
   };
 
-  const styles = {
-    container: {
-      minHeight: "100vh",
-      background: "linear-gradient(to right, #83a4d4, #b6fbff)",
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
-    },
-    card: {
-      backgroundColor: "#fff",
-      padding: "40px",
-      borderRadius: "15px",
-      boxShadow: "0 8px 20px rgba(0,0,0,0.15)",
-      maxWidth: "400px",
-      width: "100%",
-      textAlign: "center",
-    },
-    heading: {
-      marginBottom: "20px",
-      fontSize: "1.8rem",
-      color: "#0077cc",
-    },
-    input: {
-      width: "100%",
-      padding: "12px",
-      marginBottom: "16px",
-      borderRadius: "8px",
-      border: "1px solid #ccc",
-      fontSize: "1rem",
-      boxSizing: "border-box",
-    },
-    button: {
-      width: "100%",
-      padding: "12px",
-      border: "none",
-      borderRadius: "8px",
-      backgroundColor: "#007bff",
-      color: "#fff",
-      fontSize: "1rem",
-      cursor: "pointer",
-      transition: "background-color 0.3s ease",
-    },
-    buttonHover: {
-      backgroundColor: "#0056b3",
-    },
-    error: {
-      color: "red",
-      marginTop: "10px",
-      fontSize: "0.9rem",
-    },
-    register: {
-      marginTop: "20px",
-      fontSize: "0.95rem",
-    },
-    link: {
-      color: "#007bff",
-      textDecoration: "none",
-      fontWeight: "bold",
-    },
-  };
-
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <h2 style={styles.heading}>Welcome Back!</h2>
+    <div className="auth-wrap">
+      <section className="card auth-card">
+        <h1 style={{ margin: "0 0 4px", fontSize: 26 }}>Welcome back</h1>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Log in to track your applications and job readiness.
+        </p>
+        <p className="muted small">
+          The server may take up to a minute to wake up on the first request.
+        </p>
         <form onSubmit={handleSubmit}>
-          <input
-            type="email"
-            name="email"
-            placeholder="Email"
-            value={formData.email}
-            onChange={handleChange}
-            required
-            style={styles.input}
-          />
-          <input
-            type="password"
-            name="password"
-            placeholder="Password"
-            value={formData.password}
-            onChange={handleChange}
-            required
-            style={styles.input}
-          />
-          <button
-            type="submit"
-            style={{
-              ...styles.button,
-              backgroundColor: loading ? "#007bff" : styles.button.backgroundColor,
-            }}
-            onMouseOver={(e) => (e.target.style.backgroundColor = styles.buttonHover.backgroundColor)}
-            onMouseOut={(e) => (e.target.style.backgroundColor = styles.button.backgroundColor)}
-            disabled={loading}
-          >
-            {loading ? "Logging in..." : "Login"}
+          <label className="field">
+            <span>Email</span>
+            <input className="input" type="email" name="email" autoComplete="email" value={formData.email} onChange={handleChange} required />
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <input className="input" type="password" name="password" autoComplete="current-password" value={formData.password} onChange={handleChange} required />
+          </label>
+          <button type="submit" className="btn btn-primary" style={{ width: "100%", justifyContent: "center" }} disabled={loading}>
+            {loading ? "Logging in…" : "Log in"}
           </button>
         </form>
-        {error && <p style={styles.error}>{error}</p>}
-        <p style={styles.register}>
-          Don't have an account?{" "}
-          <Link to="/register" style={styles.link}>
-            Register
-          </Link>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <p className="small" style={{ marginBottom: 0 }}>
+          Don't have an account? <Link to="/register">Register</Link>
         </p>
-      </div>
+      </section>
     </div>
   );
 };

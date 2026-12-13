@@ -1,130 +1,89 @@
-const Skills = require("../models/Skills");
+const User = require("../models/User");
+const { LEVELS, skillKey, levelFromProficiency } = require("../utils/skills");
 
-const toPlainSkills = (doc) =>
-  (doc?.skills || []).map((s) => ({
-    skill: s.skill,
-    proficiency: s.proficiency,
-    dateGained: s.dateGained,
-  }));
+// Accepts { name, level } and, for older clients, { skill, proficiency }
+const readSkill = (body) => ({
+  name: typeof (body.name ?? body.skill) === "string" ? (body.name ?? body.skill).trim() : "",
+  level:
+    body.level !== undefined
+      ? body.level
+      : body.proficiency !== undefined
+      ? levelFromProficiency(body.proficiency)
+      : undefined,
+});
 
-// GET /api/skills — all skills of the logged-in user
+const findSkill = (user, name) =>
+  user.skills.find((s) => skillKey(s.name) === skillKey(name));
+
+// GET /api/skills
 exports.getSkillsByUser = async (req, res) => {
   try {
-    const userSkills = await Skills.findOne({ user: req.userId });
-    return res.status(200).json(toPlainSkills(userSkills));
+    const user = await User.findById(req.userId, "skills");
+    res.json(user.skills);
   } catch (err) {
-    console.error(err);
-    return res
-      .status(500)
-      .json({ message: "Error fetching skills", error: err.message });
+    res.status(500).json({ message: "Error fetching skills", error: err.message });
   }
 };
 
-// POST /api/skills — add a new skill { skill, proficiency, dateGained? }
+// POST /api/skills — { name, level }
 exports.addSkill = async (req, res) => {
-  const { skill, proficiency, dateGained } = req.body;
-  const name = typeof skill === "string" ? skill.trim() : "";
-
-  if (!name) {
-    return res.status(400).json({ message: "Skill name is required" });
+  const { name, level = "beginner" } = readSkill(req.body);
+  if (!name) return res.status(400).json({ message: "Skill name is required" });
+  if (!LEVELS.includes(level)) {
+    return res.status(400).json({ message: `Level must be one of: ${LEVELS.join(", ")}` });
   }
 
   try {
-    let userSkills = await Skills.findOne({ user: req.userId });
-    if (!userSkills) {
-      userSkills = new Skills({ user: req.userId, skills: [] });
-    }
-
-    const duplicate = userSkills.skills.some(
-      (s) => s.skill.toLowerCase() === name.toLowerCase()
-    );
-    if (duplicate) {
+    const user = await User.findById(req.userId);
+    if (findSkill(user, name)) {
       return res
         .status(409)
         .json({ message: `You already have "${name}". Update it instead.` });
     }
-
-    userSkills.skills.push({
-      skill: name,
-      proficiency: Number(proficiency),
-      dateGained: dateGained || Date.now(),
-    });
-
-    await userSkills.save();
-    const skills = toPlainSkills(userSkills);
-    return res.status(201).json({ skill: skills[skills.length - 1], skills });
+    user.skills.push({ name: name.slice(0, 60), level, source: "manual" });
+    await user.save();
+    res.status(201).json(user.skills);
   } catch (err) {
-    console.error(err);
-    const status = err.name === "ValidationError" ? 400 : 500;
-    return res
-      .status(status)
-      .json({ message: "Error adding skill", error: err.message });
+    res.status(500).json({ message: "Error adding skill", error: err.message });
   }
 };
 
-// PUT /api/skills — update { skill, proficiency?, dateGained? }
+// PUT /api/skills — { name, level }
 exports.updateSkill = async (req, res) => {
-  const { skill, proficiency, dateGained } = req.body;
-
-  const update = {};
-  if (proficiency !== undefined && proficiency !== "") {
-    update["skills.$.proficiency"] = Number(proficiency);
-  }
-  if (dateGained) update["skills.$.dateGained"] = dateGained;
-
-  if (!skill || Object.keys(update).length === 0) {
-    return res
-      .status(400)
-      .json({ message: "Skill name and a field to update are required" });
+  const { name, level } = readSkill(req.body);
+  if (!name || !LEVELS.includes(level)) {
+    return res.status(400).json({ message: "Skill name and a valid level are required" });
   }
 
   try {
-    const result = await Skills.updateOne(
-      { user: req.userId, "skills.skill": skill },
-      { $set: update },
-      { runValidators: true }
-    );
+    const user = await User.findById(req.userId);
+    const skill = findSkill(user, name);
+    if (!skill) return res.status(404).json({ message: "Skill not found." });
 
-    if (result.matchedCount === 0) {
-      return res.status(404).json({ message: "Skill not found." });
-    }
-
-    const userSkills = await Skills.findOne({ user: req.userId });
-    return res.status(200).json({
-      message: "Skill updated successfully.",
-      skills: toPlainSkills(userSkills),
-    });
+    skill.level = level;
+    skill.source = "manual"; // a hand-set level should survive future resume uploads
+    await user.save();
+    res.json(user.skills);
   } catch (err) {
-    console.error(err);
-    return res
-      .status(500)
-      .json({ message: "Error updating skill", error: err.message });
+    res.status(500).json({ message: "Error updating skill", error: err.message });
   }
 };
 
-// DELETE /api/skills — delete { skill }
+// DELETE /api/skills — { name }
 exports.deleteSkill = async (req, res) => {
-  const { skill } = req.body;
-
-  if (!skill) {
-    return res.status(400).json({ message: "Skill name is required" });
-  }
+  const { name } = readSkill(req.body);
+  if (!name) return res.status(400).json({ message: "Skill name is required" });
 
   try {
-    const result = await Skills.updateOne(
-      { user: req.userId, "skills.skill": skill },
-      { $pull: { skills: { skill } } }
-    );
-
-    if (result.matchedCount === 0) {
+    const user = await User.findById(req.userId);
+    const before = user.skills.length;
+    user.skills = user.skills.filter((s) => skillKey(s.name) !== skillKey(name));
+    if (user.skills.length === before) {
       return res.status(404).json({ message: "Skill not found." });
     }
-
-    return res.status(200).json({ message: "Skill deleted successfully." });
+    await user.save();
+    res.json(user.skills);
   } catch (err) {
-    console.error(err);
-    return res
-      .status(500)
-      .json({ message: "Error deleting skill", error: err.message });
+    res.status(500).json({ message: "Error deleting skill", error: err.message });
   }
 };

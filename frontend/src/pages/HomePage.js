@@ -1,323 +1,254 @@
-import React, { useState, useEffect } from "react";
-import { useAuth } from "../authContext";
+import React, { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import api, { getErrorMessage } from "../services/api";
+import ApplicationModal from "../components/ApplicationModal";
+import { BellIcon, SparkleIcon } from "../components/Icons";
+import { ago, daysFromToday, relativeDay, shortDate, statusLabel, timeOfDay } from "../utils/format";
+
+const BOARD_COLUMNS = ["applied", "online_test", "interview", "offer"];
+
+// Second line of a card, depending on its stage
+function cardSubtitle(app) {
+  const ev = app.nextEvent?.date ? app.nextEvent : null;
+  switch (app.status) {
+    case "online_test":
+      return ev ? `${ev.label || "Test"} on ${shortDate(ev.date)}` : app.job;
+    case "interview":
+      return ev ? `${ev.label || "Interview"} · ${relativeDay(ev.date)}` : app.job;
+    case "offer":
+      return "Offer received";
+    default:
+      return `${app.job} · ${ago(app.appliedOn || app.createdAt)}`;
+  }
+}
+
+function reminderText(r) {
+  if (r.type === "followUp") {
+    const days = Math.max(1, -daysFromToday(r.appliedOn)); // same day count as the card
+    return `Follow up with ${r.company}, applied ${days} day${days === 1 ? "" : "s"} ago`;
+  }
+  const what = r.label || statusLabel(r.status).toLowerCase();
+  return `${r.company} ${what} ${relativeDay(r.date)}, ${timeOfDay(r.date)}`;
+}
 
 const HomePage = () => {
-  const { user } = useAuth();
   const [applications, setApplications] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [error, setError] = useState("");
-  const [output, setOutput] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [modalVisible, setModalVisible] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [dragId, setDragId] = useState(null);
+  const [dropTarget, setDropTarget] = useState(null);
+  const [openApp, setOpenApp] = useState(null); // { app, action }
 
-  useEffect(() => {
-    const fetchApplications = async () => {
-      try {
-        setError("");
-        const response = await api.get("/applications");
-        setApplications(response.data);
-      } catch (err) {
-        setError(getErrorMessage(err, "Error fetching applications."));
-      }
-    };
-
-    if (user && user.userId) {
-      fetchApplications();
-    }
-  }, [user]);
-
-  if (!user || !user.userId) {
-    return (
-      <div style={styles.centeredContainer}>
-        <h2>Please log in to access your applications.</h2>
-      </div>
-    );
-  }
-
-  // Runs one of the AI endpoints for an application and shows the result in the modal
-  const runAiAction = async (endpoint, applicationId, toOutput, fallbackError) => {
-    setOutput(null);
-    setLoading(true);
-    setModalVisible(true);
+  const load = useCallback(async () => {
     try {
-      const response = await api.post(`/applications/${endpoint}`, {
-        applicationId,
-      });
-      setOutput(toOutput(response.data));
+      setError("");
+      const [apps, sum] = await Promise.all([
+        api.get("/applications"),
+        api.get("/applications/summary"),
+      ]);
+      setApplications(apps.data);
+      setSummary(sum.data);
     } catch (err) {
-      setOutput({ type: "error", message: getErrorMessage(err, fallbackError) });
+      setError(getErrorMessage(err, "Could not load your applications."));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleSkillRecommendations = (applicationId) =>
-    runAiAction(
-      "skillRecommendations",
-      applicationId,
-      (data) => ({ type: "skills", data: data.skillRecommendations || [] }),
-      "Error fetching skill recommendations."
-    );
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const handleInterviewPrep = (applicationId) =>
-    runAiAction(
-      "interviewPrep",
-      applicationId,
-      (data) => ({ type: "interview", data: data.recommendations || [] }),
-      "Error fetching interview prep tips."
-    );
-
-  const handleSkillAnalysis = (applicationId) =>
-    runAiAction(
-      "skillAnalysis",
-      applicationId,
-      (data) => ({ type: "skillAnalysis", data }),
-      "Error fetching skill analysis."
-    );
-
-  const handleDeleteApplication = async (applicationId) => {
-    if (!window.confirm("Delete this application?")) return;
+  const refreshSummary = async () => {
     try {
-      await api.delete(`/applications/${applicationId}`);
-      setApplications((apps) => apps.filter((app) => app._id !== applicationId));
-    } catch (err) {
-      alert(getErrorMessage(err, "Error deleting application."));
+      setSummary((await api.get("/applications/summary")).data);
+    } catch {
+      // the board still works without fresh stats
     }
   };
 
-  const listOrNone = (items) => (items?.length ? items.join(", ") : "None");
+  const moveTo = async (id, status) => {
+    const app = applications.find((a) => a._id === id);
+    if (!app || app.status === status) return;
 
-  const truncateText = (text, maxLines = 4) => {
-    const lineLimit = 100 * maxLines;
-    return text.length > lineLimit ? `${text.substring(0, lineLimit)}...` : text;
+    // Optimistic update, rolled back if the server refuses
+    const previous = applications;
+    setApplications((list) => list.map((a) => (a._id === id ? { ...a, status } : a)));
+    try {
+      const res = await api.patch(`/applications/${id}/status`, { status });
+      setApplications((list) => list.map((a) => (a._id === id ? res.data : a)));
+      refreshSummary();
+    } catch (err) {
+      setApplications(previous);
+      setError(getErrorMessage(err, "Could not move that application."));
+    }
   };
 
-  return (
-    <div style={styles.container}>
-      <h2>Applications</h2>
-      {error && <p style={styles.errorText}>{error}</p>}
-      {applications.length > 0 ? (
-        <ul style={styles.list}>
-          {applications.map((app) => (
-            <li key={app._id} style={styles.applicationCard}>
-              <h4>{app.company}</h4>
-              <p><strong>Job:</strong> {app.job}</p>
-              <p><strong>Details:</strong> {truncateText(app.jobDetails)}</p>
-              <p><strong>Deadline:</strong> {new Date(app.deadline).toLocaleDateString()}</p>
-              <p><strong>Contact Info:</strong> {app.contactInfo}</p>
-              <div style={styles.buttonGroup}>
-                <button
-                  onClick={() => handleSkillRecommendations(app._id)}
-                  style={styles.buttonPrimary}
-                >
-                  Get Skill Recommendations
-                </button>
-                <button
-                  onClick={() => handleInterviewPrep(app._id)}
-                  style={styles.buttonSuccess}
-                >
-                  Get Interview Prep Tips
-                </button>
-                <button
-                  onClick={() => handleSkillAnalysis(app._id)}
-                  style={styles.buttonSecondary}
-                >
-                  Skill Analysis for Job
-                </button>
-                <button
-                  onClick={() => handleDeleteApplication(app._id)}
-                  style={styles.buttonDanger}
-                >
-                  Delete Application
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>No applications found.</p>
-      )}
+  const handleSaved = (updated) => {
+    setApplications((list) => list.map((a) => (a._id === updated._id ? updated : a)));
+    setOpenApp((o) => (o ? { ...o, app: updated } : o));
+    refreshSummary();
+  };
 
-      {/* Modal for displaying output */}
-      {modalVisible && (
-        <div style={styles.modalBackdrop}>
-          <div style={styles.modal}>
-            <button
-              onClick={() => setModalVisible(false)}
-              style={styles.closeButton}
-            >
-              X
-            </button>
-            {loading ? (
-              <p>Loading...</p>
-            ) : (
-              <>
-                {output?.type === "skills" && (
-                  <div>
-                    <h4>Recommended Skills:</h4>
-                    {output.data.length === 0 && (
-                      <p>You already have every skill this job asks for. 🎉</p>
-                    )}
-                    <ul style={styles.scrollableList}>
-                      {output.data.map((skill, index) => (
-                        <li key={index} style={styles.itemCard}>
-                          <strong>{skill.skill}</strong>
-                          <p><strong>Course:</strong> {skill.courseName}</p>
-                          <p><strong>Provider:</strong> {skill.provider}</p>
-                          <p><strong>Description:</strong> {skill.description}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+  const handleDeleted = (id) => {
+    setApplications((list) => list.filter((a) => a._id !== id));
+    setOpenApp(null);
+    refreshSummary();
+  };
 
-                {output?.type === "interview" && (
-                  <div>
-                    <h4>Interview Prep Tips:</h4>
-                    <ul style={styles.scrollableList}>
-                      {output.data.map((tip, index) => (
-                        <li key={index} style={styles.itemCard}>
-                          <p><strong>Platform Name:</strong> {tip.platformName}</p>
-                          <p><strong>URL:</strong> <a href={tip.url} target="_blank" rel="noopener noreferrer">{tip.url}</a></p>
-                          <p><strong>Focus:</strong> {tip.focus}</p>
-                          <p><strong>Category:</strong> {tip.category}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+  const dropProps = (status) => ({
+    onDragOver: (e) => {
+      e.preventDefault();
+      setDropTarget(status);
+    },
+    onDragLeave: () => setDropTarget((t) => (t === status ? null : t)),
+    onDrop: (e) => {
+      e.preventDefault();
+      const id = e.dataTransfer.getData("text/plain");
+      setDropTarget(null);
+      setDragId(null);
+      if (id) moveTo(id, status);
+    },
+  });
 
-                {output?.type === "skillAnalysis" && (
-                  <div>
-                    <h4>Skill Analysis:</h4>
-                    <div style={styles.itemCard}>
-                      <p><strong>Matched Skills:</strong> {listOrNone(output.data.matchedSkills)}</p>
-                      <p><strong>Improve Skills:</strong> {listOrNone(output.data.improveSkills)}</p>
-                      <p><strong>Missing Skills:</strong> {listOrNone(output.data.missingSkills)}</p>
-                    </div>
-                  </div>
-                )}
-
-                {output?.type === "error" && (
-                  <p style={styles.errorText}>{output.message}</p>
-                )}
-              </>
-            )}
-          </div>
-        </div>
+  const renderCard = (app) => (
+    <div
+      key={app._id}
+      role="button"
+      tabIndex={0}
+      className={`kcard kcard-${app.status} ${dragId === app._id ? "dragging" : ""}`}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", app._id);
+        e.dataTransfer.effectAllowed = "move";
+        setDragId(app._id);
+      }}
+      onDragEnd={() => {
+        setDragId(null);
+        setDropTarget(null);
+      }}
+      onClick={() => setOpenApp({ app })}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setOpenApp({ app });
+        }
+      }}
+      aria-label={`${app.company}, ${statusLabel(app.status)}. Open details`}
+    >
+      <div className="kcard-title">{app.company}</div>
+      <div className={`kcard-sub ${app.status === "offer" ? "offer" : ""}`}>{cardSubtitle(app)}</div>
+      {app.status === "interview" && (
+        <button
+          type="button"
+          className="btn btn-sm"
+          style={{ marginTop: 8 }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpenApp({ app, action: "interviewPrep" });
+          }}
+        >
+          <SparkleIcon size={15} /> Prep tips
+        </button>
       )}
     </div>
   );
-};
 
-// Styles object for the page
-const styles = {
-  container: {
-    maxWidth: "800px",
-    margin: "0 auto",
-    textAlign: "center",
-    padding: "20px",
-  },
-  centeredContainer: {
-    textAlign: "center",
-    padding: "20px",
-  },
-  errorText: {
-    color: "red",
-    margin: "10px 0",
-  },
-  list: {
-    listStyle: "none",
-    padding: 0,
-  },
-  applicationCard: {
-    backgroundColor: "#f9f9f9",
-    borderRadius: "8px",
-    padding: "15px",
-    marginBottom: "15px",
-    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
-    textAlign: "left",
-  },
-  buttonGroup: {
-    display: "flex",
-    gap: "10px",
-    marginTop: "10px",
-    flexWrap: "wrap",
-  },
-  buttonPrimary: {
-    background: "#007bff",
-    color: "#fff",
-    padding: "10px 15px",
-    border: "none",
-    borderRadius: "5px",
-    cursor: "pointer",
-  },
-  buttonSuccess: {
-    background: "#28a745",
-    color: "#fff",
-    padding: "10px 15px",
-    border: "none",
-    borderRadius: "5px",
-    cursor: "pointer",
-  },
-  buttonSecondary: {
-    background: "#6c757d",
-    color: "#fff",
-    padding: "10px 15px",
-    border: "none",
-    borderRadius: "5px",
-    cursor: "pointer",
-  },
-  buttonDanger: {
-    background: "#dc3545",
-    color: "#fff",
-    padding: "10px 15px",
-    border: "none",
-    borderRadius: "5px",
-    cursor: "pointer",
-  },
-  modalBackdrop: {
-    position: "fixed",
-    top: 0,
-    left: 0,
-    width: "100%",
-    height: "100%",
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  modal: {
-    background: "#fff",
-    padding: "20px",
-    borderRadius: "8px",
-    width: "80%",
-    maxWidth: "600px",
-    position: "relative",
-  },
-  closeButton: {
-    position: "absolute",
-    top: "10px",
-    right: "10px",
-    padding: "5px 10px",
-    background: "#007bff",
-    color: "#fff",
-    border: "none",
-    borderRadius: "50%",
-    cursor: "pointer",
-  },
-  scrollableList: {
-    maxHeight: "300px",
-    overflowY: "auto",
-  },
-  itemCard: {
-    backgroundColor: "#f1f1f1",
-    padding: "15px",
-    marginBottom: "10px",
-    borderRadius: "8px",
-    border: "1px solid #ddd",
-    boxShadow: "0 2px 5px rgba(0, 0, 0, 0.1)",
-  },
+  if (loading) return <div className="container"><p className="empty">Loading…</p></div>;
+
+  const rejected = applications.filter((a) => a.status === "rejected");
+
+  return (
+    <div className="container">
+      {summary && (
+        <div className="stats">
+          <div className="stat">
+            <div className="stat-label">Total applied</div>
+            <div className="stat-value">{summary.total}</div>
+          </div>
+          <div className="stat">
+            <div className="stat-label">This week</div>
+            <div className="stat-value">{summary.thisWeek}</div>
+          </div>
+          <div className="stat">
+            <div className="stat-label">Response rate</div>
+            <div className="stat-value">{summary.responseRate}%</div>
+          </div>
+          <div className="stat">
+            <div className="stat-label">Interviews</div>
+            <div className="stat-value">{summary.interviews}</div>
+          </div>
+        </div>
+      )}
+
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
+
+      {summary?.reminders?.length > 0 && (
+        <div className="alert alert-warning" role="status">
+          <BellIcon />
+          <span>{summary.reminders.map(reminderText).join(" · ")}</span>
+        </div>
+      )}
+
+      {applications.length === 0 ? (
+        <div className="card empty">
+          <p>No applications yet.</p>
+          <Link to="/add" className="btn btn-primary">Add your first application</Link>
+        </div>
+      ) : (
+        <>
+          <div className="board">
+            {BOARD_COLUMNS.map((status) => {
+              const items = applications.filter((a) => a.status === status);
+              return (
+                <section
+                  key={status}
+                  className={`column ${dropTarget === status ? "drop-target" : ""}`}
+                  aria-label={statusLabel(status)}
+                  {...dropProps(status)}
+                >
+                  <div className="column-head">
+                    <span>{statusLabel(status)}</span>
+                    <span className="count">{items.length}</span>
+                  </div>
+                  {items.map(renderCard)}
+                </section>
+              );
+            })}
+          </div>
+
+          <p className="muted small">
+            Drag a card to move it between stages, or open it to change its stage. Rejected
+            applications go into a collapsed list below the board.
+          </p>
+
+          <details
+            className={`rejected-list ${dropTarget === "rejected" ? "drop-target" : ""}`}
+            {...dropProps("rejected")}
+          >
+            <summary>Rejected ({rejected.length}) · drop a card here to reject it</summary>
+            <div className="row" style={{ marginTop: 12, alignItems: "stretch" }}>
+              {rejected.length === 0 && <span className="muted small">Nothing here.</span>}
+              {rejected.map((app) => (
+                <div key={app._id} style={{ width: 240 }}>{renderCard(app)}</div>
+              ))}
+            </div>
+          </details>
+        </>
+      )}
+
+      {openApp && (
+        <ApplicationModal
+          application={openApp.app}
+          initialAction={openApp.action}
+          onClose={() => setOpenApp(null)}
+          onSaved={handleSaved}
+          onDeleted={handleDeleted}
+        />
+      )}
+    </div>
+  );
 };
 
 export default HomePage;

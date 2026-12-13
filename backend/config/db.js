@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const runMigrations = require("./migrate");
 
 const connectDB = async () => {
   try {
@@ -8,6 +9,7 @@ const connectDB = async () => {
     console.error(err.message);
     process.exit(1);
   }
+  await runMigrations();
 };
 
 module.exports = connectDB;

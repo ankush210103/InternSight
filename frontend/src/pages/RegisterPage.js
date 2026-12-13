@@ -1,25 +1,17 @@
-import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useState } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../authContext";
 import { registerUser } from "../services/authService";
 
 const Register = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-  });
+  const [formData, setFormData] = useState({ name: "", email: "", password: "" });
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (user) {
-      navigate("/home");
-    }
-  }, [user, navigate]);
+  if (user) return <Navigate to="/" replace />;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -33,8 +25,8 @@ const Register = () => {
     setError("");
     try {
       const data = await registerUser(formData);
-      setMessage(data.message);
-      setTimeout(() => navigate("/login"), 2000);
+      setMessage(`${data.message}. Taking you to log in…`);
+      setTimeout(() => navigate("/login"), 1500);
     } catch (err) {
       setError(err.message || "An error occurred");
     } finally {
@@ -43,112 +35,37 @@ const Register = () => {
   };
 
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <h2 style={styles.title}>Create an Account</h2>
+    <div className="auth-wrap">
+      <section className="card auth-card">
+        <h1 style={{ margin: "0 0 4px", fontSize: 26 }}>Create an account</h1>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Track applications, find your skill gaps and plan what to learn next.
+        </p>
         <form onSubmit={handleSubmit}>
-          <input
-            type="text"
-            name="name"
-            placeholder="Full Name"
-            value={formData.name}
-            onChange={handleChange}
-            required
-            style={styles.input}
-          />
-          <input
-            type="email"
-            name="email"
-            placeholder="Email Address"
-            value={formData.email}
-            onChange={handleChange}
-            required
-            style={styles.input}
-          />
-          <input
-            type="password"
-            name="password"
-            placeholder="Password"
-            value={formData.password}
-            onChange={handleChange}
-            required
-            style={styles.input}
-          />
-          <button type="submit" style={styles.button} disabled={loading}>
-            {loading ? "Registering..." : "Register"}
+          <label className="field">
+            <span>Full name</span>
+            <input className="input" type="text" name="name" autoComplete="name" value={formData.name} onChange={handleChange} required />
+          </label>
+          <label className="field">
+            <span>Email</span>
+            <input className="input" type="email" name="email" autoComplete="email" value={formData.email} onChange={handleChange} required />
+          </label>
+          <label className="field">
+            <span>Password (at least 6 characters)</span>
+            <input className="input" type="password" name="password" autoComplete="new-password" minLength={6} value={formData.password} onChange={handleChange} required />
+          </label>
+          <button type="submit" className="btn btn-primary" style={{ width: "100%", justifyContent: "center" }} disabled={loading}>
+            {loading ? "Creating account…" : "Create account"}
           </button>
         </form>
-        {message && <p style={{ ...styles.feedback, color: "green" }}>{message}</p>}
-        {error && <p style={{ ...styles.feedback, color: "red" }}>{error}</p>}
-        <p style={styles.redirect}>
-          Already have an account?{" "}
-          <Link to="/login" style={styles.link}>
-            Login
-          </Link>
+        {message && <div className="alert alert-success" role="status">{message}</div>}
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <p className="small" style={{ marginBottom: 0 }}>
+          Already have an account? <Link to="/login">Log in</Link>
         </p>
-      </div>
+      </section>
     </div>
   );
-};
-
-const styles = {
-  container: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    background: "linear-gradient(to right, #f8f9fa, #e0f7fa)",
-    fontFamily: "'Segoe UI', sans-serif",
-  },
-  card: {
-    backgroundColor: "#fff",
-    padding: "2rem",
-    borderRadius: "16px",
-    boxShadow: "0 10px 30px rgba(0, 0, 0, 0.1)",
-    width: "100%",
-    maxWidth: "400px",
-    textAlign: "center",
-  },
-  title: {
-    fontSize: "24px",
-    marginBottom: "1.5rem",
-    color: "#333",
-  },
-  input: {
-    width: "100%",
-    padding: "0.75rem",
-    marginBottom: "1rem",
-    border: "1px solid #ccc",
-    borderRadius: "8px",
-    fontSize: "16px",
-    outline: "none",
-    transition: "border-color 0.3s",
-  },
-  button: {
-    width: "100%",
-    padding: "0.75rem",
-    backgroundColor: "#007bff",
-    color: "#fff",
-    border: "none",
-    borderRadius: "8px",
-    fontSize: "16px",
-    cursor: "pointer",
-    transition: "background-color 0.3s",
-  },
-  feedback: {
-    marginTop: "1rem",
-    fontSize: "14px",
-  },
-  redirect: {
-    marginTop: "1.5rem",
-    fontSize: "14px",
-    color: "#555",
-  },
-  link: {
-    color: "#007bff",
-    textDecoration: "none",
-    fontWeight: "500",
-  },
 };
 
 export default Register;
