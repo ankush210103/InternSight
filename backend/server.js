@@ -5,6 +5,21 @@ const connectDB = require("./config/db");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 
+// Fail fast with a clear message if required settings are missing.
+// Locally these come from backend/.env; on a host (Render etc.) set them
+// in the service's environment settings, since .env is not committed.
+const missingEnv = ["MONGO_URI", "JWT_SECRET"].filter((k) => !process.env[k]);
+if (missingEnv.length) {
+  console.error(
+    `Missing required environment variables: ${missingEnv.join(", ")}. ` +
+      "Set them in backend/.env locally, or in your hosting provider's environment settings."
+  );
+  process.exit(1);
+}
+if (!process.env.GEMINI_API_KEY) {
+  console.warn("GEMINI_API_KEY is not set: AI features will return an error.");
+}
+
 // Strip MongoDB operators (e.g. { "$gt": "" }) from user-supplied query filters
 mongoose.set("sanitizeFilter", true);
 
